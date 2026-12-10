@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Orbit Translasi — Game Edukasi Translasi Fungsi</title>
+  <style>
+    :root {
+      --bg-deep: #060918;
+      --bg-panel: rgba(14, 21, 48, 0.92);
+      --accent-cyan: #38bdf8;
+      --accent-purple: #a855f7;
+      --accent-pink: #f472b6;
+      --accent-green: #34d399;
+      --accent-red: #fb7185;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 25% 20%, #151c44 0%, var(--bg-deep) 65%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Atas */
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .lives {
+      color: var(--accent-red);
+      font-weight: 700;
+      letter-spacing: 2px;
+    }
+
+    button {
+      background: linear-gradient(135deg, #1d4ed8, #7e22ce);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    button:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.secondary {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: var(--border);
+    }
+
+    button.success {
+      background: linear-gradient(135deg, #059669, #0d9488);
+    }
+
+    button.danger {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+    }
+
+    /* Kontrol Analog & Lompat */
+    .controls-overlay {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    #analogZone {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.65);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      position: relative;
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.15);
+    }
+
+    #analogStick {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7);
+      border: 2px solid #e0f2fe;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .jump-area {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    #jumpBtn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      font-size: 1rem;
+      font-weight: 800;
+      background: radial-gradient(circle at 35% 30%, #f472b6, #9333ea);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 0 24px rgba(168, 85, 247, 0.45);
+    }
+
+    .hint-mini {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.7);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* Modal / Panel Edukasi & Tantangan */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-panel);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+      color: var(--accent-cyan);
+    }
+
+    .modal p {
+      color: var(--text-main);
+      line-height: 1.55;
+      margin: 8px 0;
+    }
+
+    .muted {
+      color: var(--text-muted) !important;
+      font-size: 0.92rem;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 14px 0 18px;
+    }
+
+    .tab-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      font-size: 0.84rem;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #9333ea);
+      border-color: #7dd3fc;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .formula-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(2, 6, 23, 0.85);
+      border-left: 3px solid var(--accent-purple);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin: 8px 0;
+      color: #e0f2fe;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .opt-btn {
+      text-align: left;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid var(--border);
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+    }
+
+    .opt-btn:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .feedback {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      display: none;
+    }
+
+    .feedback.ok {
+      display: block;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+
+    .feedback.err {
+      display: block;
+      background: rgba(244, 63, 94, 0.16);
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      color: #fecdd3;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .refl-question {
+      margin-bottom: 14px;
+    }
+
+    .refl-question label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #e2e8f0;
+      font-size: 0.92rem;
+    }
+
+    textarea, select {
+      width: 100%;
+      background: rgba(2, 6, 23, 0.85);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill">
+        <span>🚀</span>
+        <strong id="posLabel">Pos 1 / 4: Sabuk Asteroid</strong>
+      </div>
+      <div class="pill">
+        <span>Nyawa:</span>
+        <span class="lives" id="livesDisplay">♥♥♥</span>
+      </div>
+      <div class="pill">
+        <span>Skor:</span>
+        <strong id="scoreDisplay">0</strong>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button class="secondary" onclick="openEduModal('tujuan')">📚 Materi & Latihan</button>
+      <button class="secondary" onclick="toggleSound()" id="soundBtn">🔊 Suara: ON</button>
+      <button class="danger" onclick="restartGame('Reset manual oleh pemain')">↺ Ulang</button>
+    </div>
+  </div>
+
+  <!-- Kontrol Analog & Lompat -->
+  <div class="controls-overlay">
+    <div>
+      <div id="analogZone">
+        <div id="analogStick"></div>
+      </div>
+      <div class="hint-mini" style="margin-top:6px;">Analog / WASD / Panah</div>
+    </div>
+
+    <div class="jump-area">
+      <button id="jumpBtn">LOMPAT</button>
+      <div class="hint-mini">Spasi / Tombol Lompat</div>
+    </div>
+  </div>
+
+  <!-- Modal Edukasi & Latihan -->
+  <div class="modal-backdrop active" id="eduModal">
+    <div class="modal">
+      <h2>🌌 Orbit Translasi: Petualangan Translasi Fungsi</h2>
+      <p class="muted">Jelajahi 4 pos antariksa dengan soal acak di tiap sesi, pahami pergeseran grafik fungsi <em>f(x)</em>, dan capai Stasiun Induk. Nyawa hanya <strong>3</strong> — habis berarti mulai lagi dari Pos 1!</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tujuan" onclick="switchTab('tujuan')">Tujuan Pembelajaran</button>
+        <button class="tab-btn" data-tab="materi" onclick="switchTab('materi')">Materi Translasi</button>
+        <button class="tab-btn" data-tab="latihan" onclick="switchTab('latihan')">Latihan Soal (Aman)</button>
+      </div>
+
+      <div id="tab-tujuan" class="tab-content">
+        <div class="card">
+          <h3>🎯 Tujuan Pembelajaran</h3>
+          <p>1. Memahami konsep translasi (pergeseran) grafik fungsi <em>f(x)</em> secara horizontal (kiri/kanan) dan vertikal (atas/bawah) pada bidang koordinat.</p>
+          <p>2. Menentukan persamaan fungsi hasil translasi dari <em>y = f(x)</em> menjadi <em>y' = f(x - p) + q</em>.</p>
+          <p>3. Menafsirkan perubahan titik atau kurva pada grid antariksa akibat vektor translasi <strong>T(p, q)</strong>.</p>
+        </div>
+      </div>
+
+      <div id="tab-materi" class="tab-content" style="display:none;">
+        <div class="card">
+          <h3>1. Translasi Horizontal (Sejajar Sumbu-X)</h3>
+          <p>Menggeser grafik ke <strong>kanan</strong> sejauh <em>p</em> satuan mengubah <em>x</em> menjadi <em>x - p</em>. Menggeser ke <strong>kiri</strong> sejauh <em>p</em> satuan mengubah <em>x</em> menjadi <em>x + p</em>.</p>
+          <div class="formula-box">Kanan p satuan: f(x - p)  |  Kiri p satuan: f(x + p)</div>
+        </div>
+        <div class="card">
+          <h3>2. Translasi Vertikal (Sejajar Sumbu-Y)</h3>
+          <p>Menggeser grafik ke <strong>atas</strong> sejauh <em>q</em> satuan menambah <em>+q</em> di luar fungsi; ke <strong>bawah</strong> menambah <em>-q</em>.</p>
+          <div class="formula-box">Atas q satuan: f(x) + q  |  Bawah q satuan: f(x) - q</div>
+        </div>
+        <div class="card">
+          <h3>3. Gabungan Translasi T(p, q)</h3>
+          <p>Titik <em>(x, y)</em> pada kurva digeser ke <em>(x + p, y + q)</em>, dan persamaan bayangannya adalah:</p>
+          <div class="formula-box">y' = f(x - p) + q</div>
+        </div>
+      </div>
+
+      <div id="tab-latihan" class="tab-content" style="display:none;">
+        <p class="muted">Latihan pemanasan: <strong>tidak mengurangi nyawa</strong>. Coba jawab ketiganya sebelum meluncur!</p>
+
+        <div class="card">
+          <strong>Latihan 1 (Horizontal):</strong> Grafik <em>f(x) = x²</em> digeser <strong>3 satuan ke kanan</strong>. Persamaan barunya adalah?
+          <div class="options-grid">
+            <button class="opt-btn" onclick="checkPractice(1, false, 'Ingat: geser ke kanan p satuan menulis (x - p)².')">(x + 3)²</button>
+            <button class="opt-btn" onclick="checkPractice(1, true, 'Tepat! Geser 3 ke kanan mengubah x menjadi (x - 3), sehingga f(x - 3) = (x - 3)².')">(x - 3)²</button>
+            <button class="opt-btn" onclick="checkPractice(1, false, 'Itu menggeser ke atas 3 satuan, bukan ke kanan.')">x² + 3</button>
+          </div>
+          <div class="feedback" id="prac-fb-1"></div>
+        </div>
+
+        <div class="card">
+          <strong>Latihan 2 (Vertikal):</strong> Grafik <em>f(x) = 2x + 1</em> digeser <strong>4 satuan ke bawah</strong>. Persamaan hasilnya adalah?
+          <div class="options-grid">
+            <button class="opt-btn" onclick="checkPractice(2, true, 'Benar! Geser 4 ke bawah: (2x + 1) - 4 = 2x - 3.')">y = 2x - 3</button>
+            <button class="opt-btn" onclick="checkPractice(2, false, 'Itu menggeser 4 ke atas (2x + 5).')">y = 2x + 5</button>
+            <button class="opt-btn" onclick="checkPractice(2, false, 'Perhatikan konstanta +1 dikurangi 4.')">y = 2x + 3</button>
+          </div>
+          <div class="feedback" id="prac-fb-2"></div>
+        </div>
+
+        <div class="card">
+          <strong>Latihan 3 (Bayangan Titik):</strong> Titik <em>A(2, 5)</em> pada grafik ditranslasikan oleh <strong>T(-3, 2)</strong>. Di manakah posisi bayangannya?
+          <div class="options-grid">
+            <button class="opt-btn" onclick="checkPractice(3, false, 'Hitung x: 2 + (-3) = -1, dan y: 5 + 2 = 7.')">(-1, 3)</button>
+            <button class="opt-btn" onclick="checkPractice(3, true, 'Mantap! x\' = 2 - 3 = -1 dan y\' = 5 + 2 = 7, jadi A\'(-1, 7).')">(-1, 7)</button>
+            <button class="opt-btn" onclick="checkPractice(3, false, 'Tanda minus pada -3 berarti ke kiri, bukan ke kanan.')">(5, 7)</button>
+          </div>
+          <div class="feedback" id="prac-fb-3"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="success" onclick="closeEduModal()">🚀 Mulai / Lanjutkan Misi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tantangan Pos -->
+  <div class="modal-backdrop" id="challengeModal">
+    <div class="modal">
+      <h2 id="chalTitle">Tantangan Pos</h2>
+      <p id="chalDesc"></p>
+      <div class="card" id="chalPromptBox"></div>
+      <div class="options-grid" id="chalOptions"></div>
+      <div class="feedback" id="chalFeedback"></div>
+      <div class="modal-footer">
+        <button id="chalContinueBtn" class="success" style="display:none;" onclick="completeChallenge()">Lanjutkan Perjalanan ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Game Over / Refleksi -->
+  <div class="modal-backdrop" id="endModal">
+    <div class="modal">
+      <h2 id="endTitle">Refleksi Pembelajaran</h2>
+      <p id="endSummary"></p>
+
+      <div id="reflectionSection" class="card">
+        <h3>🪐 Refleksi Pembelajaran Antariksa</h3>
+        <div class="refl-question">
+          <label>1. Bagian mana yang paling sering membingungkan?</label>
+          <select id="refl1">
+            <option value="Arah kiri/kanan pada f(x - p) dan f(x + p)">Arah kiri/kanan pada f(x - p) dan f(x + p)</option>
+            <option value="Arah atas/bawah pada f(x) + q dan f(x) - q">Arah atas/bawah pada f(x) + q dan f(x) - q</option>
+            <option value="Menggabungkan vektor translasi T(p, q)">Menggabungkan vektor translasi T(p, q)</option>
+            <option value="Sudah cukup jelas semuanya">Sudah cukup jelas semuanya</option>
+          </select>
+        </div>
+        <div class="refl-question">
+          <label>2. Apa perbedaan utama pergeseran horizontal vs vertikal pada rumus fungsi?</label>
+          <textarea id="refl2" rows="2" placeholder="Contoh: Horizontal mengubah x di dalam fungsi, vertikal menambah/mengurangi nilai fungsi..."></textarea>
+        </div>
+        <div class="refl-question">
+          <label>3. Bagaimana latar grid antariksa membantu kamu memahami translasi?</label>
+          <textarea id="refl3" rows="2" placeholder="Contoh: Garis kotak memudahkan melihat langkah ke kiri/kanan dan atas/bawah..."></textarea>
+        </div>
+        <button class="success" onclick="saveReflection()">Simpan Refleksi</button>
+        <div class="feedback" id="reflSavedMsg"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button onclick="restartGame('Mulai petualangan baru')">🚀 Main Lagi dari Awal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Web Audio API Efek Suara Sederhana ---
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.14, type = 'sine', gainVal = 0.08) {
+      if (!soundEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundBtn').textContent = soundEnabled ? '🔊 Suara: ON' : '🔇 Suara: OFF';
+    }
+
+    // --- Canvas & Latar Luar Angkasa ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const stars = Array.from({ length: 110 }, () => ({
+      x: Math.random() * 2400,
+      y: Math.random() * 1400,
+      r: Math.random() * 2 + 0.5,
+      twinkle: Math.random() * Math.PI * 2
+    }));
+
+    // --- Bank Soal Acak (Minimal 3 Variasi per Pos) ---
+    const QUESTION_BANK = [
+      // POS 1: Translasi Vertikal
+      {
+        hudName: 'Pos 1 / 4: Sabuk Asteroid',
+        title: 'Pos 1: Sabuk Asteroid (Translasi Vertikal)',
+        desc: 'Sesuaikan jalur orbit stasiun agar melewati celah sabuk asteroid.',
+        variants: [
+          {
+            prompt: 'Fungsi awal f(x) = x² digeser <strong>5 satuan ke atas</strong> agar jalur laser berada di atas sabuk asteroid. Persamaan fungsi hasil translasinya adalah...',
+            options: [
+              { label: 'y = x² + 5', ok: true, exp: 'Benar! Geser ke atas q satuan menambah +q: y = f(x) + 5 = x² + 5.' },
+              { label: 'y = x² - 5', ok: false, exp: 'Itu menggeser grafik 5 satuan ke bawah.' },
+              { label: 'y = (x + 5)²', ok: false, exp: 'Itu adalah pergeseran horizontal (ke kiri 5 satuan).' },
+              { label: 'y = (x - 5)²', ok: false, exp: 'Itu adalah pergeseran horizontal (ke kanan 5 satuan).' }
+            ]
+          },
+          {
+            prompt: 'Jalur lintasan f(x) = 3x + 2 diturunkan <strong>6 satuan ke bawah</strong> untuk menghindari meteor. Rumus fungsi bayangannya adalah...',
+            options: [
+              { label: 'y = 3x + 8', ok: false, exp: 'Menambah +6 berarti menggeser 6 satuan ke atas.' },
+              { label: 'y = 3x - 4', ok: true, exp: 'Tepat! (3x + 2) - 6 = 3x - 4.' },
+              { label: 'y = 3(x - 6) + 2', ok: false, exp: 'Itu menggeser ke kanan 6 satuan, bukan ke bawah.' },
+              { label: 'y = 3x - 8', ok: false, exp: 'Perhatikan konstanta awal adalah +2, lalu dikurangi 6.' }
+            ]
+          },
+          {
+            prompt: 'Grafik f(x) = |x| - 1 digeser <strong>4 satuan ke atas</strong> menuju zona aman. Persamaan akhirnya adalah...',
+            options: [
+              { label: 'y = |x| - 5', ok: false, exp: '(-1) - 4 = -5 (ke bawah 4 satuan).' },
+              { label: 'y = |x + 4| - 1', ok: false, exp: 'Itu menggeser ke kiri 4 satuan.' },
+              { label: 'y = |x| + 3', ok: true, exp: 'Benar! (-1) + 4 = +3, sehingga y = |x| + 3.' },
+              { label: 'y = |x - 4| - 1', ok: false, exp: 'Itu menggeser ke kanan 4 satuan.' }
+            ]
+          }
+        ]
+      },
+
+      // POS 2: Translasi Horizontal
+      {
+        hudName: 'Pos 2 / 4: Gerbang Nebula',
+        title: 'Pos 2: Gerbang Nebula (Translasi Horizontal)',
+        desc: 'Kalibrasi koordinat horizontal untuk membuka Gerbang Nebula.',
+        variants: [
+          {
+            prompt: 'Grafik f(x) = |x| digeser <strong>4 satuan ke kiri</strong> menuju pusat nebula. Rumus fungsi bayangannya adalah...',
+            options: [
+              { label: 'y = |x - 4|', ok: false, exp: 'Tanda minus di dalam tanda mutlak menggeser ke kanan 4 satuan.' },
+              { label: 'y = |x + 4|', ok: true, exp: 'Tepat! Geser ke kiri p satuan mengubah x menjadi (x + p), jadi y = |x + 4|.' },
+              { label: 'y = |x| + 4', ok: false, exp: 'Itu menggeser grafik 4 satuan ke atas.' },
+              { label: 'y = |x| - 4', ok: false, exp: 'Itu menggeser grafik 4 satuan ke bawah.' }
+            ]
+          },
+          {
+            prompt: 'Kurva f(x) = x² digeser <strong>7 satuan ke kanan</strong> agar sejajar dengan portal warp. Persamaan barunya adalah...',
+            options: [
+              { label: 'y = (x - 7)²', ok: true, exp: 'Benar! Geser kanan 7 satuan mengganti x dengan (x - 7).' },
+              { label: 'y = (x + 7)²', ok: false, exp: '(x + 7)² menggeser grafik 7 satuan ke kiri.' },
+              { label: 'y = x² - 7', ok: false, exp: 'Itu menggeser 7 satuan ke bawah.' },
+              { label: 'y = x² + 7', ok: false, exp: 'Itu menggeser 7 satuan ke atas.' }
+            ]
+          },
+          {
+            prompt: 'Fungsi linear f(x) = 2x digeser <strong>3 satuan ke kiri</strong>. Bentuk fungsi hasil translasinya adalah...',
+            options: [
+              { label: 'y = 2(x - 3)', ok: false, exp: 'Itu adalah pergeseran 3 satuan ke kanan.' },
+              { label: 'y = 2(x + 3)', ok: true, exp: 'Mantap! Geser ke kiri 3 satuan: f(x + 3) = 2(x + 3) = 2x + 6.' },
+              { label: 'y = 2x + 3', ok: false, exp: 'Itu menggeser grafik 3 satuan ke atas.' },
+              { label: 'y = 2x - 3', ok: false, exp: 'Itu menggeser grafik 3 satuan ke bawah.' }
+            ]
+          }
